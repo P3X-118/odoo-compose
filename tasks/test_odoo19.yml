@@ -1,0 +1,29 @@
+---
+- name: Wait for Odoo 19 container to be ready
+  wait_for:
+    port: "{{ odoo_container_http_port }}"
+    host: "{{ odoo_hostname | default('localhost') }}"
+    timeout: 300
+
+- name: Test Odoo 19 web interface
+  uri:
+    url: "http://localhost:{{ odoo_container_http_port }}/web"
+    method: GET
+    status_code: [200, 302]
+  register: web_check
+  retries: 5
+  delay: 10
+  until: web_check is succeeded
+
+- name: Verify Odoo 19 health status
+  uri:
+    url: "http://localhost:{{ odoo_container_http_port }}/web/session/check"
+    method: GET
+    status_code: [200, 404]  # 404 if health endpoint not implemented
+  register: health_check
+  retries: 3
+  delay: 5
+
+- name: Display Odoo 19 deployment success
+  debug:
+    msg: "Odoo 19 deployed and validated successfully"

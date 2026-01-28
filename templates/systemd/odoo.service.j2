@@ -8,6 +8,10 @@ DefaultDependencies=no
 
 [Service]
 Type=simple
+# Resource limits optimized for Odoo 19
+MemoryLimit=2G
+MemorySwap=2G
+CPUQuota=200%
 ExecStartPre=-{{ devture_systemd_docker_base_host_command_sh }} -c '{{ devture_systemd_docker_base_host_command_docker }} stop --time={{ devture_systemd_docker_base_container_stop_grace_time_seconds }} {{ odoo_identifier }} 2>/dev/null || true'
 ExecStartPre=-{{ devture_systemd_docker_base_host_command_sh }} -c '{{ devture_systemd_docker_base_host_command_docker }} rm {{ odoo_identifier }} 2>/dev/null || true'
 

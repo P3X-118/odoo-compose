@@ -4,18 +4,18 @@
 odoo_enabled: true
 odoo_identifier: odoo
 
-odoo_version: "16.0"
+odoo_version: "19.0"
 
-odoo_hostname: ''
-odoo_database: ''
+odoo_hostname: 'erp.sgc.ai'
+odoo_database: 'erp.psql.sgc.ai'
 odoo_routers:
   - hostname: "{{ odoo_hostname }}"
     dbfilter: "{{ odoo_database }}"
 
 odoo_user: 'odoo'
 odoo_group: 'odoo'
-odoo_uid: '101'
-odoo_gid: '101'
+odoo_uid: '6001'
+odoo_gid: '6001'
 
 odoo_base_path: "/{{ odoo_identifier }}"
 odoo_data_path: "{{ odoo_base_path }}/data"
@@ -23,20 +23,20 @@ odoo_config_path: "{{ odoo_base_path }}/conf/odoo.conf"
 odoo_addons_path: "{{ odoo_base_path }}/addons"
 odoo_env_path: "{{ odoo_base_path }}/env"
 
-odoo_admin_password: ''
+odoo_admin_password: '0KInHiQgYysb06GBD/IltYz+2eE8T6PZnX6qD1YuM3ieOFsKuMPD3Lm7+vMztmmV'
 odoo_admin_ip_whitelist: 0.0.0.0/0
 
-odoo_database_hostname: ''
+odoo_database_hostname: 'erp.sgc.ai'
 odoo_database_port: 5432
 odoo_database_name: odoo
-odoo_database_username: ''
-odoo_database_password: ''
+odoo_database_username: 'odoo_psql'
+odoo_database_password: 'OCot+yaoZOzhuQm/i6Rb'
 odoo_database_sslmode: disable
 
-odoo_redis_hostname: ''
+odoo_redis_hostname: 'erp.sgc.ai'
 odoo_redis_port: 6379
 odoo_redis_database: 11
-odoo_redis_username: ''
+odoo_redis_username: 'odoo_rds'
 odoo_redis_password: ''
 odoo_redis_url: "redis://{{ odoo_redis_hostname }}:{{ odoo_redis_port }}/{{ odoo_redis_database }}"
 
@@ -73,6 +73,15 @@ odoo_container_websocket_host_bind_port: ""
 odoo_container_additional_networks: "{{ odoo_container_additional_networks_auto + odoo_container_additional_networks_custom }}"
 odoo_container_additional_networks_auto: []
 odoo_container_additional_networks_custom: []
+
+# Network configurations for Odoo 19
+odoo_database_network: "postgres_network"
+odoo_redis_network: "redis_network"
+
+# Custom module configuration
+odoo_custom_modules_enabled: true
+odoo_custom_modules_path: "{{ odoo_base_path }}/custom_modules"
+odoo_custom_modules_develop: []
 
 
 # odoo_container_labels_traefik_enabled controls whether labels to assist a Traefik reverse-proxy will be attached to the container.
@@ -205,5 +214,9 @@ odoo_config: |
   gevent_port = 8072
   max_cron_threads = 1
   proxy_mode = True
-  server_wide_modules = web,dbfilter_from_header
+  server_wide_modules = web,dbfilter_from_header,base_automation
   workers = 8
+  # Odoo 19 specific optimizations
+  ir_attachment_url = False
+  bin_size_bytes_tolerance = 100
+  report_url = http://localhost:8069

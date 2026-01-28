@@ -3,6 +3,8 @@
 - block:
     - when: odoo_enabled | bool
       ansible.builtin.include_tasks: "{{ role_path }}/tasks/validate_config.yml"
+    - when: odoo_enabled | bool
+      ansible.builtin.include_tasks: "{{ role_path }}/tasks/validate_odoo19.yml"
   tags:
     - setup-all
     - setup-odoo

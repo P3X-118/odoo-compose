@@ -1,0 +1,20 @@
+{
+    'name': 'Custom Example Module',
+    'version': '1.0.0',
+    'summary': 'Example custom module for Odoo 19',
+    'description': '''
+        This is an example custom module demonstrating Odoo 19 compatibility.
+        Use this as a template for your own custom modules.
+    ''',
+    'author': '{{ odoo_custom_author | default("Your Company") }}',
+    'website': '{{ odoo_custom_website | default("https://yourcompany.com") }}',
+    'license': '{{ odoo_custom_license | default("LGPL-3") }}',
+    'depends': ['base'],
+    'data': [
+        'security/security.xml',
+        'views/views.xml',
+    ],
+    'installable': True,
+    'application': True,
+    'auto_install': False,
+}

@@ -13,7 +13,7 @@ This role requires Ansible 2.1 or higher. It supports Debian, Ubuntu, ArchLinux,
 
 The role depends on the following services:
 
-- PostgreSQL database
+- PostgreSQL 15+ database (PostgreSQL 13+ minimum required for Odoo 19)
 - Traefik reverse proxy
 - Redis (optional, for session storage)
 
@@ -24,7 +24,7 @@ Here are some of the most important variables. For a full list, please check the
 ```yaml
 odoo_enabled: true
 odoo_identifier: odoo
-odoo_version: "16.0"
+odoo_version: "19.0"
 
 odoo_routers:
   - hostname: www.example.com

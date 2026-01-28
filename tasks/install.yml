@@ -1,5 +1,8 @@
 ---
 
+# Create additional networks first
+- ansible.builtin.include_tasks: "{{ role_path }}/tasks/create_networks.yml"
+
 - name: Ensure odoo network is created in Docker
   community.docker.docker_network:
     name: "{{ odoo_container_network }}"
@@ -66,3 +69,15 @@
     mode: 0644
   with_items:
     - {src: "{{ role_path }}/templates/systemd/odoo.service.j2", dest: "{{ devture_systemd_docker_base_systemd_path }}/{{ odoo_identifier }}.service"}
+
+- name: Ensure odoo service is started and enabled
+  ansible.builtin.systemd:
+    name: "{{ odoo_identifier }}.service"
+    state: started
+    enabled: yes
+
+- name: Wait for service initialization
+  ansible.builtin.pause:
+    seconds: 30
+
+- ansible.builtin.include_tasks: "{{ role_path }}/tasks/test_odoo19.yml"

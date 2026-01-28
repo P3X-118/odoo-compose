@@ -1,0 +1,14 @@
+---
+- name: Ensure PostgreSQL network is created in Docker
+  community.docker.docker_network:
+    name: "{{ odoo_database_network | default('postgres_network') }}"
+    driver: bridge
+    internal: true
+  when: odoo_database_hostname is defined and odoo_database_hostname != ''
+
+- name: Ensure Redis network is created in Docker
+  community.docker.docker_network:
+    name: "{{ odoo_redis_network | default('redis_network') }}"
+    driver: bridge
+    internal: true
+  when: odoo_redis_hostname is defined and odoo_redis_hostname != ''

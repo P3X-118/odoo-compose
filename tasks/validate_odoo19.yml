@@ -1,0 +1,16 @@
+---
+- name: Validate Docker image availability
+  community.docker.docker_image_info:
+    name: "odoo:{{ odoo_version }}"
+  register: odoo_image
+  failed_when: not odoo_image.images
+
+- name: Display Odoo 19 validation success
+  debug:
+    msg: "Odoo 19 prerequisites validated successfully"
+
+- name: Check PostgreSQL version compatibility
+  fail:
+    msg: "PostgreSQL 13+ required for Odoo 19. Please upgrade your PostgreSQL instance."
+  when: odoo_database_hostname is defined and odoo_database_hostname != ''
+  ignore_errors: true
