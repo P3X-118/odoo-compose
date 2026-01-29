@@ -5,6 +5,8 @@
       ansible.builtin.include_tasks: "{{ role_path }}/tasks/validate_config.yml"
     - when: odoo_enabled | bool
       ansible.builtin.include_tasks: "{{ role_path }}/tasks/validate_odoo19.yml"
+    - when: odoo_enabled | bool and odoo_container_labels_traefik_enabled | bool
+      ansible.builtin.include_tasks: "{{ role_path }}/tasks/validate_traefik.yml"
   tags:
     - setup-all
     - setup-odoo

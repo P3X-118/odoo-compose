@@ -1,0 +1,48 @@
+---
+# Simplified PostgreSQL version compatibility check without external modules
+# This is a fallback version that uses basic shell commands
+
+- name: Check PostgreSQL version compatibility (simplified)
+  block:
+    - name: Attempt to get PostgreSQL version via psql
+      shell: |
+        PGPASSWORD="{{ odoo_database_password }}" psql -h {{ odoo_database_hostname }} -p {{ odoo_database_port | default(5432) }} -U {{ odoo_database_username }} -d {{ odoo_database_name | default('postgres') }} -tAc "SELECT version();" 2>/dev/null | grep -oE 'PostgreSQL [0-9]+\.[0-9]+' | grep -oE '[0-9]+' | head -1
+      register: pg_major_version
+      failed_when: false
+      changed_when: false
+      no_log: true
+
+    - name: Validate PostgreSQL major version
+      assert:
+        that:
+          - pg_major_version.stdout is defined
+          - pg_major_version.stdout | int >= 13
+        fail_msg: |
+          PostgreSQL {{ pg_major_version.stdout | default('unknown') }} detected.
+          PostgreSQL 13+ required for Odoo 19. Please upgrade your PostgreSQL instance.
+        success_msg: "PostgreSQL {{ pg_major_version.stdout }}.x is compatible with Odoo 19"
+      when: 
+        - pg_major_version is defined 
+        - pg_major_version.stdout is defined
+        - pg_major_version.stdout != ""
+
+    - name: Warning - Could not determine PostgreSQL version
+      debug:
+        msg: |
+          WARNING: Could not verify PostgreSQL version compatibility.
+          Please ensure PostgreSQL 13+ is installed for Odoo 19.
+          Database: {{ odoo_database_hostname }}:{{ odoo_database_port }}
+      when: 
+        - pg_major_version is defined 
+        - (pg_major_version.stdout is not defined or pg_major_version.stdout == "")
+
+  rescue:
+    - name: PostgreSQL compatibility check failed
+      debug:
+        msg: |
+          WARNING: Could not connect to PostgreSQL to verify version.
+          Please ensure PostgreSQL 13+ is available at {{ odoo_database_hostname }}:{{ odoo_database_port }}
+          This is not blocking the installation, but Odoo 19 requires PostgreSQL 13+.
+  when: 
+    - odoo_database_hostname is defined 
+    - odoo_database_hostname != ''

@@ -1,0 +1,68 @@
+---
+- name: Deploy Production Odoo 19 Instance
+  hosts: odoo_servers
+  become: true
+  vars:
+    # Production configuration for erp.sgc.ai
+    odoo_admin_password: "{{ vault_odoo_admin_password }}"
+    odoo_database_password: "{{ vault_odoo_database_password }}"
+    odoo_redis_password: "{{ vault_odoo_redis_password }}"
+    
+    # Production security
+    odoo_admin_ip_range: "192.168.1.0/24,10.0.0.0/8,{{ ansible_default_ipv4.address }}/32"
+    odoo_cors_origins: "https://app.sgc.ai,https://admin.sgc.ai"
+    
+    # Production environment
+    odoo_environment: "production"
+    odoo_ssl_cert_resolver: "letsencrypt"
+    
+    # Production performance tuning
+    odoo_workers: "{{ ansible_processor_cores * 2 }}"
+    odoo_max_cron_threads: 2
+    odoo_limit_time_cpu: 180
+    odoo_limit_time_real: 600
+    
+    # Custom module configuration
+    odoo_custom_author: "SGC Company"
+    odoo_custom_website: "https://sgc.ai"
+    odoo_custom_license: "LGPL-3"
+    
+  pre_tasks:
+    - name: Verify production prerequisites
+      fail:
+        msg: "This playbook is for production environment only"
+      when: odoo_environment != "production"
+      
+    - name: Check PostgreSQL connection
+      wait_for:
+        host: "{{ odoo_database_hostname }}"
+        port: "{{ odoo_database_port }}"
+        timeout: 30
+      delegate_to: localhost
+      
+    - name: Check Redis connection  
+      wait_for:
+        host: "{{ odoo_redis_hostname }}"
+        port: "{{ odoo_redis_port }}"
+        timeout: 30
+      delegate_to: localhost
+      when: odoo_redis_hostname is defined and odoo_redis_hostname != ""
+
+  roles:
+    - role: odoo-compose
+      tags: odoo
+
+  post_tasks:
+    - name: Verify Odoo service health
+      uri:
+        url: "https://{{ odoo_hostname }}/web/health"
+        method: GET
+        validate_certs: yes
+        timeout: 30
+        retries: 5
+        delay: 10
+      delegate_to: localhost
+      
+    - name: Display production deployment info
+      debug:
+        msg: "Production Odoo 19 deployed successfully! Instance: {{ odoo_hostname }}, Workers: {{ odoo_workers }}, SSL: {{ odoo_container_labels_traefik_tls }}"

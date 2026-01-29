@@ -1,0 +1,47 @@
+---
+- name: Check Traefik network dependency
+  community.docker.docker_network_info:
+    name: "{{ odoo_container_labels_traefik_docker_network }}"
+  register: traefik_network_info
+  failed_when: false
+  when: odoo_container_labels_traefik_enabled | bool
+
+- name: Fail if Traefik network doesn't exist
+  fail:
+    msg: |
+      Traefik network '{{ odoo_container_labels_traefik_docker_network }}' must exist before Odoo deployment.
+      
+      To create it, run: docker network create {{ odoo_container_labels_traefik_docker_network }}
+      
+      Or ensure your Traefik instance creates this network automatically.
+  when: 
+    - odoo_container_labels_traefik_enabled | bool
+    - traefik_network_info.network is not defined
+
+- name: Validate router configuration for production
+  fail:
+    msg: |
+      Invalid router configuration:
+      - Router {{ item_index + 1 }} missing hostname or dbfilter
+      - Current: {{ item }}
+      
+      Each router must have:
+      - hostname: Fully qualified domain name (e.g., erp.example.com)
+      - dbfilter: Database filter name (e.g., erp_main)
+  when: 
+    - odoo_container_labels_traefik_enabled | bool
+    - (item.hostname is not defined or item.hostname == "") or (item.dbfilter is not defined or item.dbfilter == "")
+  loop: "{{ odoo_routers }}"
+  loop_control:
+    extended: true
+    index_var: item_index
+
+- name: Display Traefik configuration validation success
+  debug:
+    msg: |
+      Traefik configuration validated:
+      - Network: {{ odoo_container_labels_traefik_docker_network }}
+      - Routers: {{ odoo_routers | length }}
+      - TLS: {{ odoo_container_labels_traefik_tls }}
+      - CertResolver: {{ odoo_container_labels_traefik_tls_certResolver }}
+  when: odoo_container_labels_traefik_enabled | bool

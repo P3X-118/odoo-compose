@@ -1,0 +1,94 @@
+---
+- name: Ensure Docker Compose file is deployed
+  ansible.builtin.template:
+    src: "{{ role_path }}/../docker-compose.yml.j2"
+    dest: "{{ odoo_base_path | default('/opt/odoo') }}/docker-compose.yml"
+    mode: 0644
+  when: odoo_deploy_docker_compose | default(false) | bool
+
+- name: Ensure environment file is deployed
+  ansible.builtin.template:
+    src: "{{ role_path }}/../.env.example.j2"
+    dest: "{{ odoo_base_path | default('/opt/odoo') }}/.env"
+    mode: 0600  # Secure file with sensitive data
+  when: odoo_deploy_docker_compose | default(false) | bool
+
+- name: Create required directories for Docker volumes
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: 0755
+    owner: "{{ ansible_user_uid }}"
+    group: "{{ ansible_user_gid }}"
+  loop:
+    - "{{ odoo_base_path | default('/opt/odoo') }}/backups"
+    - "{{ odoo_base_path | default('/opt/odoo') }}/data"
+    - "{{ odoo_base_path | default('/opt/odoo') }}/config"
+    - "{{ odoo_base_path | default('/opt/odoo') }}/addons"
+    - "{{ odoo_base_path | default('/opt/odoo') }}/custom_modules"
+  when: odoo_deploy_docker_compose | default(false) | bool
+
+- name: Ensure Docker networks are created
+  community.docker.docker_network:
+    name: "{{ item.name }}"
+    driver: "{{ item.driver }}"
+    internal: "{{ item.internal | default(false) }}"
+  loop:
+    - {name: "postgres_network", driver: "bridge", internal: true}
+    - {name: "redis_network", driver: "bridge", internal: true}
+  when: odoo_deploy_docker_compose | default(false) | bool
+
+- name: Start Docker Compose services
+  ansible.builtin.command:
+    cmd: "docker-compose up -d"
+    chdir: "{{ odoo_base_path | default('/opt/odoo') }}"
+  when: odoo_deploy_docker_compose | default(false) | bool
+  register: docker_compose_result
+
+- name: Wait for PostgreSQL to be ready
+  ansible.builtin.wait_for:
+    host: "{{ odoo_database_hostname }}"
+    port: "{{ odoo_database_port }}"
+    delay: 10
+    timeout: 120
+  when: 
+    - odoo_deploy_docker_compose | default(false) | bool
+    - docker_compose_result is succeeded
+
+- name: Wait for Redis to be ready
+  ansible.builtin.wait_for:
+    host: "{{ odoo_redis_hostname }}"
+    port: "{{ odoo_redis_port }}"
+    delay: 10
+    timeout: 60
+  when: 
+    - odoo_deploy_docker_compose | default(false) | bool
+    - odoo_redis_hostname is defined
+    - docker_compose_result is succeeded
+
+- name: Wait for Odoo to be ready
+  ansible.builtin.wait_for:
+    host: "{{ odoo_hostname }}"
+    port: "{{ odoo_container_http_port }}"
+    delay: 30
+    timeout: 300
+  when: 
+    - odoo_deploy_docker_compose | default(false) | bool
+    - docker_compose_result is succeeded
+
+- name: Display Docker Compose deployment status
+  debug:
+    msg: |
+      Docker Compose deployment completed successfully!
+      
+      Services deployed:
+      - PostgreSQL: {{ odoo_database_hostname }}:{{ odoo_database_port }}
+      - Redis: {{ odoo_redis_hostname }}:{{ odoo_redis_port }}
+      - Odoo 19: http://localhost:{{ odoo_container_http_port }}
+      
+      Management commands:
+      - Status: docker-compose ps
+      - Logs: docker-compose logs -f
+      - Stop: docker-compose down
+      - Restart: docker-compose restart
+  when: odoo_deploy_docker_compose | default(false) | bool

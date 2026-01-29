@@ -24,7 +24,7 @@ odoo_addons_path: "{{ odoo_base_path }}/addons"
 odoo_env_path: "{{ odoo_base_path }}/env"
 
 odoo_admin_password: '0KInHiQgYysb06GBD/IltYz+2eE8T6PZnX6qD1YuM3ieOFsKuMPD3Lm7+vMztmmV'
-odoo_admin_ip_whitelist: 0.0.0.0/0
+odoo_admin_ip_whitelist: "{{ odoo_admin_ip_range | default('127.0.0.1/32') }}"
 
 odoo_database_hostname: 'erp.sgc.ai'
 odoo_database_port: 5432
@@ -72,7 +72,10 @@ odoo_container_websocket_host_bind_port: ""
 # Use this to expose this container to another reverse proxy, which runs in a different container network.
 odoo_container_additional_networks: "{{ odoo_container_additional_networks_auto + odoo_container_additional_networks_custom }}"
 odoo_container_additional_networks_auto: []
-odoo_container_additional_networks_custom: []
+odoo_container_additional_networks_custom:
+  - "postgres_network"
+  - "redis_network"
+  - "traefik_network"
 
 # Network configurations for Odoo 19
 odoo_database_network: "postgres_network"
@@ -83,17 +86,21 @@ odoo_custom_modules_enabled: true
 odoo_custom_modules_path: "{{ odoo_base_path }}/custom_modules"
 odoo_custom_modules_develop: []
 
+# Production SSL/TLS configuration
+odoo_ssl_cert_resolver: "{{ odoo_environment | default('production') | ternary('letsencrypt', 'default') }}"
+odoo_environment: "production"
+
 
 # odoo_container_labels_traefik_enabled controls whether labels to assist a Traefik reverse-proxy will be attached to the container.
 # See `roles/custom/odoo_odoo/templates/labels.j2` for details.
 #
 # To inject your own other container labels, see `odoo_container_labels_additional_labels`.
-odoo_container_labels_traefik_enabled: false
-odoo_container_labels_traefik_docker_network: ""
+odoo_container_labels_traefik_enabled: true
+odoo_container_labels_traefik_docker_network: "traefik_network"
 odoo_container_labels_traefik_entrypoints: web-secure
 odoo_container_labels_traefik_priority: 0
 odoo_container_labels_traefik_tls: "{{ odoo_container_labels_traefik_entrypoints != 'web' }}"
-odoo_container_labels_traefik_tls_certResolver: default  # noqa var-naming
+odoo_container_labels_traefik_tls_certResolver: "{{ odoo_ssl_cert_resolver | default('default') }}"  # noqa var-naming
 
 odoo_container_labels_traefik_hostname: "{{ odoo_hostname }}"
 odoo_container_labels_traefik_rule: "Host(`{{ odoo_container_labels_traefik_hostname }}`)"
@@ -132,7 +139,7 @@ odoo_container_labels_traefik_additional_response_headers_custom: {}
 odoo_container_health_interval: "{{ '5s' if odoo_container_labels_traefik_enabled else '60s' }}"
 
 
-odoo_http_access_control_allow_origin_list: ''
+odoo_http_access_control_allow_origin_list: "{{ odoo_cors_origins | default('') }}"
 odoo_http_access_control_allow_methods: 'GET,OPTIONS,PUT,POST'
 odoo_http_access_control_allow_headers: 'content-type,session_id'
 odoo_http_access_control_expose_headers: set-cookie
@@ -156,7 +163,7 @@ odoo_http_header_content_type_options: nosniff
 
 # Specifies the value of the `Content-Security-Policy` header.
 # See: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy
-odoo_http_header_content_security_policy: frame-ancestors 'self'
+odoo_http_header_content_security_policy: "frame-ancestors 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'"
 
 # Specifies the value of the `Permission-Policy` header.
 # See: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Permission-Policy
@@ -187,7 +194,7 @@ odoo_floc_optout_enabled: true
 # - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Strict-Transport-Security
 # - https://hstspreload.org/#opt-in
 # See: `odoo_http_header_strict_transport_security`
-odoo_hsts_preload_enabled: false
+odoo_hsts_preload_enabled: true
 
 
 # odoo_container_labels_additional_labels contains a multiline string with additional labels to add to the container label file.

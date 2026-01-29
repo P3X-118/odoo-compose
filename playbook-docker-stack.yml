@@ -1,0 +1,105 @@
+---
+- name: Deploy Complete Odoo 19 Stack with Docker Compose
+  hosts: odoo_servers
+  become: true
+  vars:
+    # Docker Compose deployment mode
+    odoo_deploy_docker_compose: true
+    odoo_base_path: "/opt/odoo"
+    
+    # Override sensitive values with Ansible Vault
+    odoo_admin_password: "{{ vault_odoo_admin_password }}"
+    odoo_database_password: "{{ vault_odoo_database_password }}"
+    odoo_redis_password: "{{ vault_odoo_redis_password }}"
+    
+    # Production environment
+    odoo_environment: "production"
+    odoo_ssl_cert_resolver: "letsencrypt"
+    
+    # Network configurations
+    odoo_database_hostname: "postgres"
+    odoo_redis_hostname: "redis"
+    
+    # Security configurations
+    odoo_admin_ip_range: "192.168.1.0/24,10.0.0.0/8"
+    odoo_cors_origins: "https://app.example.com,https://admin.example.com"
+    
+  pre_tasks:
+    - name: Check Docker and Docker Compose installation
+      fail:
+        msg: "Docker and Docker Compose are required for this deployment method"
+      when: 
+        - not ansible_facts.packages['docker'] is defined
+        - not ansible_facts.packages['docker-compose'] is defined
+        
+    - name: Ensure Docker is running
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: yes
+        
+    - name: Check available disk space
+      fail:
+        msg: "Insufficient disk space for production deployment. Minimum 20GB required."
+      when: ansible_mounts | selectattr('mount', 'equalto', '/') | map(attribute='size_available') | first | int < 20 * 1024 * 1024 * 1024
+
+  roles:
+    - role: odoo-compose
+      tags: odoo
+
+  tasks:
+    - name: Deploy Docker Compose stack
+      ansible.builtin.include_tasks: "{{ role_path }}/tasks/deploy_docker_compose.yml"
+      tags: docker-stack
+
+  post_tasks:
+    - name: Verify Docker services are running
+      community.docker.docker_container_info:
+        name: "{{ item }}"
+      register: container_status
+      failed_when: false
+      loop:
+        - postgres-odoo
+        - redis-odoo
+        - odoo-app
+        
+    - name: Fail if critical services are not running
+      fail:
+        msg: "Critical service {{ item.item }} is not running. Check logs with: docker logs {{ item.item }}"
+      when: 
+        - item.container.State.Status != "running"
+        - item.item in ["postgres-odoo", "odoo-app"]
+      loop: "{{ container_status.results }}"
+      
+    - name: Display production stack information
+      debug:
+        msg: |
+          🐳 Odoo 19 Docker stack deployed successfully!
+          
+          📊 Stack Components:
+          - PostgreSQL 15: postgres-odoo container
+          - Redis 7: redis-odoo container  
+          - Odoo 19: odoo-app container
+          
+          🌐 Network Architecture:
+          - postgres_network: Internal database access
+          - redis_network: Internal cache access
+          - traefik_network: External HTTPS routing
+          
+          📁 Persistent Volumes:
+          - postgres_data: Database storage
+          - redis_data: Cache storage
+          - odoo_data: Application data
+          - odoo_config: Configuration files
+          - odoo_addons: Extra addons
+          - odoo_custom_modules: Custom modules
+          
+          🔗 Access URLs:
+          - Odoo: https://{{ odoo_hostname }}
+          - Database: https://{{ odoo_hostname }}/web/database
+          
+          🛠️ Management:
+          - Stack status: cd {{ odoo_base_path }} && docker-compose ps
+          - View logs: cd {{ odoo_base_path }} && docker-compose logs -f
+          - Stop stack: cd {{ odoo_base_path }} && docker-compose down
+          - Restart: cd {{ odoo_base_path }} && docker-compose restart
